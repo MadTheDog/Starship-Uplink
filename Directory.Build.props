@@ -7,7 +7,7 @@
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
     <UseSharedCompilation>false</UseSharedCompilation>
     <Version>0.2.4</Version>
-    <BundledKeelVersion>0.2.4</BundledKeelVersion>
+    <BundledKeelVersion>0.2.5</BundledKeelVersion>
     <Authors>Sal</Authors>
     <RepositoryUrl></RepositoryUrl>
   </PropertyGroup>

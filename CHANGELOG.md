@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.2.4 (unreleased)
+## 0.2.4
 
-- Bundle Keel 0.2.4 for new profiles. Use Update Keel on existing managed profiles.
+- Bundle Keel 0.2.5 for new profiles. Use Update Keel on existing managed profiles.
 - Set the Steam app context on modded and vanilla launches so Steam can start the selected game copy with its session intact.
 - Limit running-game checks to Starship EVO processes. Read loader entries directly into bounded buffers and check their ZIP CRC before deployment.
 
