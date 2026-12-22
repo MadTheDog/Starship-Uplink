@@ -55,7 +55,7 @@ public sealed class GameProcessInspector : IGameProcessInspector
     public bool IsRunning(string gameDirectory)
     {
         var expected = Path.GetFullPath(Path.Combine(gameDirectory, "Starship EVO.exe"));
-        foreach (var p in Process.GetProcesses())
+        foreach (var p in Process.GetProcessesByName("Starship EVO"))
         {
             using (p)
             {
@@ -66,7 +66,7 @@ public sealed class GameProcessInspector : IGameProcessInspector
                 }
                 catch (System.ComponentModel.Win32Exception)
                 {
-                    if (string.Equals(p.ProcessName, "Starship EVO", StringComparison.OrdinalIgnoreCase))
+                    if (!p.HasExited)
                         throw new PlatformException("Cannot inspect the running Starship EVO executable; close the game before changing mods.");
                 }
                 catch (InvalidOperationException) { } // Process exited during enumeration.

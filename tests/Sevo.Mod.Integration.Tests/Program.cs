@@ -115,6 +115,19 @@ tests.Add(("externally modified runtime blocks removal",()=>{
     File.WriteAllText(Path.Combine(f.Game,"winhttp.dll"),"user changed"); Throws(()=>p.Remove(f.Game,f.State));
     Check(File.ReadAllText(Path.Combine(f.Game,"winhttp.dll"))=="user changed","user change removed");
 }));
+tests.Add(("loader refuses inaccurate declared sizes before deployment",()=>{
+    foreach (int delta in new[] { -1, 1 })
+    {
+        var f=Fixture("wrong-size-"+delta);
+        var bytes=File.ReadAllBytes(f.Zip);
+        // Adjust the first central directory entry's uncompressed size only.
+        int offset=bytes.AsSpan().IndexOf("PK\x01\x02"u8)+24;
+        BitConverter.GetBytes(BitConverter.ToInt32(bytes,offset)+delta).CopyTo(bytes,offset);
+        File.WriteAllBytes(f.Zip,bytes);
+        Throws(()=>new RuntimeProvisioner(root).Prepare(f.Game,f.State,f.Zip,f.Framework));
+        Check(!File.Exists(Path.Combine(f.Game,"winhttp.dll")),"partial runtime deployed");
+    }
+}));
 tests.Add(("runtime archive traversal rejected before any deployment",()=>{
     var f=Fixture("traversal"); using(var z=ZipFile.Open(f.Zip,ZipArchiveMode.Update)){using var w=new StreamWriter(z.CreateEntry("../escape.dll").Open());w.Write("bad");}
     Throws(()=>new RuntimeProvisioner(root).Prepare(f.Game,f.State,f.Zip,f.Framework));
@@ -185,6 +198,10 @@ tests.Add(("vanilla launch disables Doorstop for its own process",()=>{
     var f = Fixture("vanilla-ticket");
     var vanilla = GameLaunch.CreateVanilla(f.Game, f.State);
     var modded = GameLaunch.Create(f.Game, f.State);
+    foreach (var ticket in new[] { vanilla, modded })
+        Check(ticket.StartInfo.Environment["SteamAppId"] == "711980" &&
+              ticket.StartInfo.Environment["SteamGameId"] == "711980" &&
+              ticket.StartInfo.WorkingDirectory == f.Game, "selected copy lost its Steam launch context");
     Check(vanilla.StartInfo.Environment["DOORSTOP_DISABLE"] == "TRUE", "Doorstop disable switch missing");
     Check(vanilla.StartInfo.ArgumentList.Take(2).SequenceEqual(new[] { "--doorstop-enabled", "false" }), "Doorstop command-line override missing");
     Check(!vanilla.StartInfo.Environment.ContainsKey("SEVO_PLATFORM_SESSION") &&

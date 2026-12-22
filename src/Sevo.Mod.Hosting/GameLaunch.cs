@@ -20,6 +20,9 @@ public static class GameLaunch
         if (!File.Exists(executable)) throw new InvalidOperationException("Starship EVO executable is missing.");
         var session = Guid.NewGuid().ToString("N");
         var start = new ProcessStartInfo(executable) { WorkingDirectory = game, UseShellExecute = false };
+        // Without an app context Steam can relaunch the library copy and lose this profile's session.
+        start.Environment["SteamAppId"] = "711980";
+        start.Environment["SteamGameId"] = "711980";
         if (vanilla)
         {
             start.Environment.Remove("SEVO_PLATFORM_STATE_DIR");

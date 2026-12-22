@@ -154,9 +154,13 @@ public sealed partial class RuntimeProvisioner
             if (entry.FullName.EndsWith('/')) continue;
             if (!Allowed(path) || path == ConfigPath || path.StartsWith("BepInEx/plugins/", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException($"Unexpected loader payload path: {path}");
             if (entry.Length > 16 * 1024 * 1024 || (expanded += entry.Length) > 64 * 1024 * 1024) throw new InvalidOperationException("Loader archive exceeds size limits.");
-            using var input = entry.Open(); using var buffer = new MemoryStream(); var bytes = new byte[81920]; int read;
-            while ((read = input.Read(bytes)) != 0) { if (buffer.Length + read > entry.Length) throw new InvalidOperationException("Archive expanded beyond its declared size."); buffer.Write(bytes, 0, read); }
-            if (buffer.Length != entry.Length || !files.TryAdd(path, buffer.ToArray())) throw new InvalidOperationException("Truncated or duplicate loader entry.");
+            using var input = entry.Open();
+            var bytes = new byte[checked((int)entry.Length)];
+            if (input.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false) != bytes.Length || !files.TryAdd(path, bytes))
+                throw new InvalidOperationException("Truncated or duplicate loader entry.");
+            // DeflateStream can stop at a falsely short declared length without exposing extra bytes.
+            if (input.ReadByte() != -1 || ZipCrc32(bytes) != entry.Crc32)
+                throw new InvalidOperationException("Loader entry size or CRC mismatch: " + path);
         }
         foreach (var required in new[] { "winhttp.dll", "doorstop_config.ini", "BepInEx/core/BepInEx.dll", "BepInEx/core/BepInEx.Preloader.dll" })
             if (!files.ContainsKey(required)) throw new InvalidOperationException($"Loader archive is missing {required}.");
@@ -168,6 +172,21 @@ public sealed partial class RuntimeProvisioner
         }
         files.Add(ConfigPath, Encoding.UTF8.GetBytes("[Chainloader]\nHideManagerGameObject = true\n")); return files;
     }
+    private static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(index =>
+    {
+        uint value = (uint)index;
+        for (int bit = 0; bit < 8; bit++)
+            value = (value >> 1) ^ ((value & 1) == 0 ? 0u : 0xEDB88320u);
+        return value;
+    }).ToArray();
+
+    private static uint ZipCrc32(ReadOnlySpan<byte> bytes)
+    {
+        uint crc = uint.MaxValue;
+        foreach (byte value in bytes) crc = CrcTable[(crc ^ value) & 255] ^ (crc >> 8);
+        return ~crc;
+    }
+
     private string ValidateState(string path)
     {
         var state = SafePath.Child(root, Path.GetRelativePath(root, Path.GetFullPath(path)));
